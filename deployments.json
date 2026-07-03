@@ -1,0 +1,21 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contracts": {
+    "mockUsdc": "CCHTVHHFNT2L4F45RANHM7QAO3HU4C24H3VMEHCF5SXQN5RTO5DZHW4R",
+    "giftPool": "CCRV7PO2MVZPMRHXBXVPCWZO436MU5D666FBJF5Y6OKHJZIVQDNYYS72",
+    "settleDemoPool": "CAOIKIJ26WBDUIUQOV5XQYL22C65I25CFAORO4IFFUTLFU6EKOIU64GC"
+  },
+  "passkey": {
+    "note": "OpenZeppelin Smart Account (secp256r1 WebAuthn) on Stellar testnet. Verifiers are stateless, shared OZ infra; each guest wallet is a fresh account deployed by the app from accountWasmHash.",
+    "accountWasmHash": "8537b8166c0078440a5324c12f6db48d6340d157c306a54c5ea81405abcc2611",
+    "webauthnVerifierAddress": "CCMR63YE5T7MPWREF3PC5XNTTGXFSB4GYUGUIT5POHP2UGCS65TBIUUU",
+    "ed25519VerifierAddress": "CCJOUKLCZVCXS4VIBBEA7S3SPWZQS5DPE5A4YG67RA3Z7E3SJZAUJFQA",
+    "nativeToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  },
+  "deployer": "GB7LVLKZYCYPTWZSEBW7OVDC2K6RFRB6ZCHBUV5DTAMMUWNOSKSHJGUC",
+  "deployedAt": "2026-07-03T14:21:30.653Z",
+  "poolAEventDate": 1783261228,
+  "poolBEventDate": 1783089044
+}

@@ -1,0 +1,28 @@
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gift Pool ZK">
+  <!-- ripples -->
+  <g fill="none" stroke="#2b2960" stroke-width="0.7">
+    <ellipse cx="60" cy="104" rx="26" ry="4.5" opacity="0.28"/>
+    <ellipse cx="60" cy="104" rx="34" ry="6.2" opacity="0.20"/>
+    <ellipse cx="60" cy="104" rx="42" ry="8" opacity="0.14"/>
+    <ellipse cx="60" cy="104" rx="50" ry="9.8" opacity="0.09"/>
+    <ellipse cx="60" cy="104" rx="58" ry="11.6" opacity="0.05"/>
+  </g>
+
+  <!-- gift box -->
+  <rect x="30" y="45" width="60" height="51" rx="3.5" fill="none" stroke="#2b2960" stroke-width="6.5"/>
+
+  <!-- horizontal ribbon -->
+  <rect x="30" y="67" width="60" height="9" fill="#f2a93c"/>
+
+  <!-- bow -->
+  <g fill="none" stroke="#f2a93c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M60 43 C 51 27, 36 19, 33 29 C 31 37, 45 44, 60 43 Z"/>
+    <path d="M60 43 C 69 27, 84 19, 87 29 C 89 37, 75 44, 60 43 Z"/>
+  </g>
+
+  <!-- keyhole: ring head + skirt + two feet -->
+  <path d="M54.5 61 L65.5 61 L68 88 L52 88 Z" fill="#f2a93c"/>
+  <rect x="54.8" y="86" width="3.6" height="8" fill="#f2a93c"/>
+  <rect x="61.6" y="86" width="3.6" height="8" fill="#f2a93c"/>
+  <circle cx="60" cy="55" r="8.6" fill="#fff" stroke="#f2a93c" stroke-width="6"/>
+</svg>

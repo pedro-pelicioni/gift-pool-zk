@@ -1,0 +1,20 @@
+{
+  "name": "gift-pool-zk-circuits",
+  "version": "0.1.0",
+  "description": "Gift Pool ZK Circom circuits (BLS12-381): membership + blind derangement",
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh membership && ./build.sh derangement",
+    "prove": "node scripts/prove.mjs",
+    "test": "node test/membership.test.mjs && node scripts/prove-derangement.mjs",
+    "deploy": "node scripts/deploy-testnet.mjs"
+  },
+  "keywords": ["stellar", "zk", "circom", "groth16", "bls12-381"],
+  "license": "MIT",
+  "dependencies": {
+    "circomlib": "^2.0.5",
+    "circomlibjs": "^0.1.7",
+    "ffjavascript": "^0.3.1",
+    "snarkjs": "^0.7.5"
+  }
+}

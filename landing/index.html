@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gift Pool ZK · Social money, without the awkward.</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg" />
+<meta name="description" content="Private group-gift pools on Stellar. Guests give anonymously, the pool earns yield, and each giver reveals their name only if they choose to." />
+<style>
+  /* ============================================================
+     Gift Pool ZK — landing page
+     Palette: warm paper (linen), deep ink, one plum accent,
+     a soft gold used only for the "yield / warmth" moments.
+     Color space: OKLCH throughout. Every neutral is tinted
+     toward the plum hue so nothing is a dead gray.
+     Type: refined system stack (offline-safe). Hierarchy is
+     carried by scale + weight + tracking, not by a webfont.
+     ============================================================ */
+
+  :root {
+    /* Surfaces (warm linen, not white) */
+    --paper:        oklch(97.6% 0.008 85);
+    --paper-2:      oklch(95.4% 0.010 82);
+    --paper-sunk:   oklch(93.2% 0.012 80);
+    --card:         oklch(99.0% 0.006 88);
+
+    /* Ink (deep, warm-cool near-black, never #000) */
+    --ink:          oklch(23% 0.020 285);
+    --ink-soft:     oklch(38% 0.018 285);
+    --ink-mute:     oklch(52% 0.016 283);
+    --hairline:     oklch(89% 0.010 300 / 0.9);
+    --hairline-2:   oklch(84% 0.012 300 / 0.9);
+
+    /* Accent — muted plum / violet */
+    --plum:         oklch(50% 0.135 305);
+    --plum-deep:    oklch(43% 0.140 303);
+    --plum-bright:  oklch(58% 0.150 306);
+    --plum-wash:    oklch(94% 0.028 305);
+    --plum-line:    oklch(80% 0.055 305 / 0.7);
+
+    /* Warmth — soft gold, reserved for the yield story */
+    --gold:         oklch(74% 0.095 78);
+    --gold-deep:    oklch(58% 0.100 66);
+    --gold-wash:    oklch(95% 0.038 84);
+
+    /* The "chain view" cool surface */
+    --chain-bg:     oklch(26% 0.028 280);
+    --chain-panel:  oklch(30% 0.030 281);
+    --chain-line:   oklch(45% 0.030 282 / 0.5);
+    --chain-text:   oklch(82% 0.020 285);
+    --chain-mute:   oklch(62% 0.022 283);
+    --chain-mask:   oklch(40% 0.030 300);
+
+    /* Motion */
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); /* ease-out-quint-ish */
+
+    --wrap: 1080px;
+
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+            Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, "Menlo", "Consolas",
+            "Liberation Mono", monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: clamp(1rem, 0.96rem + 0.2vw, 1.075rem);
+    line-height: 1.6;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--plum-wash); color: var(--plum-deep); }
+
+  a { color: inherit; }
+
+  h1, h2, h3 {
+    margin: 0;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    font-weight: 640;
+    text-wrap: balance;
+  }
+
+  p { margin: 0; text-wrap: pretty; }
+
+  .wrap {
+    width: 100%;
+    max-width: var(--wrap);
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 5vw, 2.75rem);
+  }
+
+  /* Kicker — used sparingly, not above every section */
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.775rem;
+    font-weight: 560;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--plum-deep);
+  }
+  .kicker::before {
+    content: "";
+    width: 1.4rem; height: 1px;
+    background: var(--plum-line);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    --_bg: var(--ink);
+    --_fg: var(--paper);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.85rem 1.35rem;
+    border-radius: 999px;
+    font-size: 0.975rem;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    background: var(--_bg);
+    color: var(--_fg);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.4s var(--ease),
+                box-shadow 0.4s var(--ease),
+                background-color 0.3s var(--ease);
+    box-shadow: 0 1px 2px oklch(23% 0.02 285 / 0.14),
+                0 6px 16px oklch(23% 0.02 285 / 0.10);
+    will-change: transform;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 2px 4px oklch(23% 0.02 285 / 0.16), 0 14px 30px oklch(23% 0.02 285 / 0.16); }
+  .btn:active { transform: translateY(0); }
+  .btn .arrow { transition: transform 0.4s var(--ease); }
+  .btn:hover .arrow { transform: translateX(3px); }
+
+  .btn--plum { --_bg: var(--plum); --_fg: oklch(98% 0.01 305); }
+  .btn--plum:hover { --_bg: var(--plum-deep); }
+
+  .textlink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 520;
+    color: var(--ink-soft);
+    text-decoration: none;
+    padding: 0.4rem 0.1rem;
+    border-radius: 6px;
+    transition: color 0.25s var(--ease), gap 0.3s var(--ease);
+  }
+  .textlink:hover { color: var(--plum-deep); gap: 0.65rem; }
+  .textlink .chev { transition: transform 0.3s var(--ease); }
+  .textlink:hover .chev { transform: translateY(2px); }
+
+  :where(a, button, .btn):focus-visible {
+    outline: 2.5px solid var(--plum-bright);
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: oklch(97.6% 0.008 85 / 0.82);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease);
+  }
+  header.scrolled { border-color: var(--hairline); }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 4.4rem;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 620;
+    font-size: 1.14rem;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .brand .mark { flex: none; }
+  .nav-right { display: flex; align-items: center; gap: 1.6rem; }
+  .nav-links { display: flex; align-items: center; gap: 1.6rem; }
+  .nav-links a {
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: color 0.25s var(--ease);
+  }
+  .nav-links a:hover { color: var(--ink); }
+  .nav .btn { padding: 0.6rem 1.05rem; font-size: 0.9rem; }
+  @media (max-width: 720px) {
+    .nav-links { display: none; }
+    .nav .btn { padding: 0.55rem 0.95rem; }
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative;
+    padding-top: clamp(3.5rem, 9vh, 7rem);
+    padding-bottom: clamp(3rem, 7vh, 5.5rem);
+    overflow: hidden;
+  }
+  /* soft plum aura, low chroma, behind the fold */
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: -20% -10% auto -10%;
+    height: 130%;
+    background:
+      radial-gradient(60% 55% at 78% 8%, var(--plum-wash) 0%, transparent 60%),
+      radial-gradient(50% 45% at 12% 42%, var(--gold-wash) 0%, transparent 62%);
+    opacity: 0.9;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hero .wrap { position: relative; z-index: 1; }
+
+  .hero-inner {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+  }
+  @media (max-width: 900px) {
+    .hero-inner { grid-template-columns: 1fr; gap: clamp(2.4rem, 6vw, 3rem); }
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.4rem 0.85rem 0.4rem 0.6rem;
+    border: 1px solid var(--plum-line);
+    background: oklch(99% 0.006 88 / 0.7);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 520;
+    color: var(--ink-soft);
+    letter-spacing: -0.005em;
+  }
+  .badge .dot {
+    width: 0.5rem; height: 0.5rem; border-radius: 50%;
+    background: var(--plum-bright);
+    box-shadow: 0 0 0 3px var(--plum-wash);
+  }
+
+  .hero h1 {
+    margin-top: 1.5rem;
+    font-size: clamp(2.85rem, 1.6rem + 5.2vw, 5rem);
+    font-weight: 660;
+    letter-spacing: -0.042em;
+    color: var(--ink);
+  }
+  .hero h1 .accent {
+    color: var(--plum-deep);
+    font-style: italic;
+    font-weight: 600;
+  }
+  .hero-sub {
+    margin-top: 1.5rem;
+    max-width: 30ch;
+    font-size: clamp(1.1rem, 1.02rem + 0.4vw, 1.28rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    font-weight: 420;
+  }
+  .hero-actions {
+    margin-top: 2.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* Hero figure: a small stack of gift-cards, faces down, all identical */
+  .hero-figure {
+    position: relative;
+    min-height: 300px;
+    display: grid;
+    place-items: center;
+  }
+  @media (max-width: 900px) {
+    .hero-figure { min-height: 250px; }
+  }
+
+  /* ---------- Section rhythm ---------- */
+  section { position: relative; }
+  .band { padding-block: clamp(4.5rem, 10vh, 8rem); }
+  .band--sunk { background: var(--paper-2); border-block: 1px solid var(--hairline); }
+
+  .section-head { max-width: 42rem; }
+  .section-head h2 {
+    margin-top: 0.9rem;
+    font-size: clamp(1.85rem, 1.3rem + 2.1vw, 2.85rem);
+    font-weight: 640;
+    color: var(--ink);
+  }
+
+  /* ---------- Problem ---------- */
+  .problem-quote {
+    margin-top: 0.6rem;
+    font-size: clamp(1.65rem, 1.1rem + 2.5vw, 3.05rem);
+    line-height: 1.14;
+    font-weight: 600;
+    letter-spacing: -0.032em;
+    color: var(--ink);
+    max-width: 20ch;
+  }
+  .problem-quote .amt { color: var(--plum-deep); white-space: nowrap; }
+  .problem-grid {
+    margin-top: clamp(2rem, 4vw, 3rem);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: end;
+  }
+  @media (max-width: 760px) { .problem-grid { grid-template-columns: 1fr; gap: 1.75rem; } }
+  .problem-reframe {
+    font-size: clamp(1.1rem, 1.02rem + 0.35vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 40ch;
+  }
+  .problem-reframe b { color: var(--ink); font-weight: 600; }
+  .problem-reframe .strike {
+    color: var(--ink-mute);
+    text-decoration: line-through;
+    text-decoration-color: var(--plum-line);
+    text-decoration-thickness: 2px;
+  }
+
+  /* ---------- How it works ---------- */
+  .steps {
+    margin-top: clamp(2.5rem, 5vw, 3.75rem);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    counter-reset: step;
+  }
+  @media (max-width: 820px) { .steps { grid-template-columns: 1fr; gap: 0; } }
+
+  .step {
+    position: relative;
+    counter-increment: step;
+    padding-top: 2.6rem;
+  }
+  .step::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute;
+    top: 0; left: 0;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--plum-deep);
+    padding-bottom: 0.4rem;
+  }
+  .step .rule {
+    position: absolute;
+    top: 0; left: 2.9rem; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--plum-line), transparent);
+  }
+  .step-ico {
+    width: 2.6rem; height: 2.6rem;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--hairline-2);
+    color: var(--plum-deep);
+    margin-bottom: 1.1rem;
+    box-shadow: 0 1px 2px oklch(23% 0.02 285 / 0.05);
+  }
+  .step h3 {
+    font-size: 1.32rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .step p {
+    margin-top: 0.6rem;
+    color: var(--ink-soft);
+    font-size: 0.985rem;
+    line-height: 1.55;
+    max-width: 32ch;
+  }
+  .step .zk {
+    margin-top: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 520;
+    color: var(--plum-deep);
+    background: var(--plum-wash);
+    border-radius: 999px;
+    padding: 0.28rem 0.7rem;
+  }
+  @media (max-width: 820px) {
+    .step { padding: 2.4rem 0; border-bottom: 1px solid var(--hairline); }
+    .step:last-child { border-bottom: none; }
+    .step .rule { display: none; }
+  }
+
+  /* ---------- Yield card ---------- */
+  .yield {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    background:
+      radial-gradient(120% 140% at 100% 0%, var(--gold-wash) 0%, transparent 55%),
+      var(--card);
+    border: 1px solid var(--hairline-2);
+    padding: clamp(1.75rem, 4vw, 2.75rem);
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: clamp(1.75rem, 4vw, 3.5rem);
+    align-items: center;
+    box-shadow: 0 1px 2px oklch(23% 0.02 285 / 0.05),
+                0 24px 60px oklch(52% 0.05 78 / 0.10);
+  }
+  @media (max-width: 780px) { .yield { grid-template-columns: 1fr; gap: 1.75rem; } }
+
+  .yield .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.775rem;
+    font-weight: 560;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--gold-deep);
+  }
+  .yield h3 {
+    margin-top: 0.9rem;
+    font-size: clamp(1.55rem, 1.2rem + 1.6vw, 2.2rem);
+    font-weight: 620;
+    letter-spacing: -0.028em;
+  }
+  .yield p {
+    margin-top: 0.85rem;
+    color: var(--ink-soft);
+    font-size: 1.03rem;
+    line-height: 1.55;
+    max-width: 42ch;
+  }
+  .yield p .principal { color: var(--ink); font-weight: 600; }
+  .yield p .plus { color: var(--gold-deep); font-weight: 600; }
+
+  /* growth curve mock */
+  .yield-viz {
+    position: relative;
+    background: var(--paper-sunk);
+    border: 1px solid var(--hairline-2);
+    border-radius: 16px;
+    padding: 1.15rem 1.25rem 1rem;
+  }
+  .yield-viz .row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+  .yield-viz .amt-now {
+    font-size: 1.6rem; font-weight: 640; letter-spacing: -0.03em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .yield-viz .amt-lbl { font-size: 0.78rem; color: var(--ink-mute); font-weight: 500; }
+  .yield-viz .amt-grow {
+    font-size: 0.82rem; font-weight: 560; color: var(--gold-deep);
+    background: var(--gold-wash); border-radius: 999px; padding: 0.2rem 0.55rem;
+  }
+  .yield-viz svg { display: block; width: 100%; height: auto; }
+
+  /* ---------- Signature visual: two views ---------- */
+  .reveal-lead { max-width: 46rem; }
+  .reveal-lead h2 { margin-top: 0.9rem; }
+  .reveal-lead p {
+    margin-top: 1rem;
+    color: var(--ink-soft);
+    font-size: 1.08rem;
+    line-height: 1.55;
+    max-width: 52ch;
+  }
+
+  .views {
+    margin-top: clamp(2.5rem, 5vw, 3.5rem);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1.25rem, 3vw, 2rem);
+    align-items: stretch;
+  }
+  @media (max-width: 880px) { .views { grid-template-columns: 1fr; } }
+
+  .view {
+    border-radius: 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .view-head {
+    display: flex; align-items: center; gap: 0.7rem;
+    padding: 1rem 1.25rem;
+    font-size: 0.82rem; font-weight: 560; letter-spacing: 0.02em;
+  }
+  .view-head .lens {
+    width: 1.8rem; height: 1.8rem; border-radius: 8px;
+    display: grid; place-items: center; flex: none;
+  }
+  .view-head small { display: block; font-weight: 440; letter-spacing: 0; margin-top: 1px; }
+
+  /* chain view (cool, redacted) */
+  .view--chain { background: var(--chain-bg); color: var(--chain-text); }
+  .view--chain .view-head { color: var(--chain-text); border-bottom: 1px solid var(--chain-line); }
+  .view--chain .view-head .lens { background: var(--chain-panel); color: oklch(78% 0.03 285); border: 1px solid var(--chain-line); }
+  .view--chain .view-head small { color: var(--chain-mute); }
+  .ledger { padding: 0.5rem 0.75rem 1rem; }
+  .ledger-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 0.75rem;
+    border-radius: 10px;
+  }
+  .ledger-row + .ledger-row { border-top: 1px solid var(--chain-line); }
+  .who {
+    display: inline-flex; align-items: center; gap: 0.65rem;
+    font-family: var(--mono); font-size: 0.84rem;
+    color: var(--chain-mute);
+  }
+  .redacted {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    background: var(--chain-mask);
+    color: oklch(80% 0.02 300);
+    border-radius: 6px;
+    padding: 0.2rem 0.55rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    -webkit-user-select: none; user-select: none;
+  }
+  .zk-ok { color: oklch(72% 0.10 160); flex: none; }
+  .amt-chain {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--chain-text);
+  }
+  .ledger-note {
+    margin: 0.4rem 0.75rem 0;
+    font-size: 0.76rem;
+    color: var(--chain-mute);
+    display: flex; align-items: center; gap: 0.45rem;
+    line-height: 1.4;
+  }
+
+  /* organizer view (warm dashboard) */
+  .view--warm { background: var(--card); color: var(--ink); border: 1px solid var(--hairline-2); }
+  .view--warm .view-head { border-bottom: 1px solid var(--hairline); }
+  .view--warm .view-head .lens { background: var(--plum-wash); color: var(--plum-deep); }
+  .view--warm .view-head small { color: var(--ink-mute); }
+
+  .pool-summary {
+    padding: 1.15rem 1.25rem;
+    display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap;
+    border-bottom: 1px solid var(--hairline);
+    background: linear-gradient(180deg, var(--plum-wash) 0%, transparent 100%);
+  }
+  .pool-summary .big {
+    font-size: 1.9rem; font-weight: 660; letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums; color: var(--ink);
+  }
+  .pool-summary .meta { font-size: 0.83rem; color: var(--ink-mute); font-weight: 500; }
+  .pool-summary .meta b { color: var(--plum-deep); font-weight: 600; }
+
+  .contribs { padding: 0.5rem 0.75rem 1rem; }
+  .contrib {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.7rem 0.75rem;
+    border-radius: 10px;
+  }
+  .contrib + .contrib { border-top: 1px solid var(--hairline); }
+  .avatar {
+    width: 2.05rem; height: 2.05rem; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 0.82rem; font-weight: 600;
+    color: oklch(30% 0.05 305);
+    flex: none;
+  }
+  .contrib .name { font-size: 0.94rem; font-weight: 540; color: var(--ink); }
+  .contrib .msg { font-size: 0.8rem; color: var(--ink-mute); margin-top: 1px; }
+  .contrib .give {
+    font-variant-numeric: tabular-nums;
+    font-weight: 560; font-size: 0.95rem; color: var(--ink);
+  }
+  .contrib.anon .name { color: var(--ink-mute); font-style: italic; font-weight: 500; }
+  .contrib.anon .avatar { background: var(--paper-sunk); color: var(--ink-mute); }
+
+  .views-caption {
+    margin-top: 1.5rem;
+    font-size: 0.95rem;
+    color: var(--ink-mute);
+    display: inline-flex; align-items: center; gap: 0.55rem;
+    line-height: 1.5;
+  }
+  .views-caption b { color: var(--ink-soft); font-weight: 600; }
+
+  /* ---------- CTA strip ---------- */
+  .cta {
+    text-align: center;
+    padding-block: clamp(4.5rem, 10vh, 7.5rem);
+  }
+  .cta h2 {
+    font-size: clamp(2rem, 1.4rem + 2.6vw, 3.4rem);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    max-width: 18ch;
+    margin-inline: auto;
+  }
+  .cta p {
+    margin-top: 1.1rem;
+    color: var(--ink-soft);
+    font-size: 1.1rem;
+    max-width: 40ch;
+    margin-inline: auto;
+  }
+  .cta .hero-actions { justify-content: center; margin-top: 2.25rem; }
+
+  /* ---------- Footer ---------- */
+  footer {
+    background: var(--paper-2);
+    border-top: 1px solid var(--hairline);
+    padding-block: clamp(2.5rem, 5vw, 3.5rem);
+  }
+  .foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1.5rem; flex-wrap: wrap;
+  }
+  .foot-brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; letter-spacing: -0.02em; }
+  .foot-links { display: flex; align-items: center; gap: 1.6rem; }
+  .foot-links a {
+    font-size: 0.94rem; font-weight: 500; color: var(--ink-soft);
+    text-decoration: none;
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    transition: color 0.25s var(--ease);
+  }
+  .foot-links a:hover { color: var(--plum-deep); }
+  .foot-note {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--hairline);
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.9rem;
+    color: var(--ink-mute);
+  }
+  .foot-note .star { color: var(--plum-deep); flex: none; }
+  @media (max-width: 560px) {
+    .foot { flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+    .foot-links { gap: 1.25rem; flex-wrap: wrap; }
+  }
+
+  /* ---------- Entrance motion ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+    transition-delay: var(--d, 0ms);
+  }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ================= HEADER ================= -->
+  <header id="top">
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="Gift Pool ZK home">
+        <img class="mark" src="logo.svg" width="30" height="30" alt="" />
+        Gift Pool ZK
+      </a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#problem">The problem</a>
+          <a href="#how">How it works</a>
+          <a href="#reveal">Privacy</a>
+        </nav>
+        <a class="btn" href="#">Create a pool</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================= HERO ================= -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <span class="badge reveal in">
+              <span class="dot" aria-hidden="true"></span>
+              Private group gifts, on Stellar
+            </span>
+            <h1 class="reveal in" style="--d:60ms">
+              Social money,<br />without the <span class="accent">awkward.</span>
+            </h1>
+            <p class="hero-sub reveal in" style="--d:140ms">
+              Gift together. Grow together. Reveal if you want.
+            </p>
+            <div class="hero-actions reveal in" style="--d:220ms">
+              <a class="btn btn--plum" href="#">
+                Create a pool
+                <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+              <a class="textlink" href="#how">
+                See how it works
+                <svg class="chev" width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                  <path d="M4 6l3.5 3.5L11 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <!-- Hero figure: identical face-down gift envelopes. Same on the
+               outside, different inside. The whole product in one image. -->
+          <div class="hero-figure reveal in" style="--d:180ms" aria-hidden="true">
+            <svg width="420" height="340" viewBox="0 0 420 340" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;max-width:440px;">
+              <defs>
+                <linearGradient id="env" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="oklch(99% 0.006 88)"/>
+                  <stop offset="1" stop-color="oklch(95.6% 0.010 84)"/>
+                </linearGradient>
+                <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="oklch(58% 0.150 306)"/>
+                  <stop offset="1" stop-color="oklch(46% 0.140 303)"/>
+                </linearGradient>
+                <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="oklch(30% 0.04 300)" flood-opacity="0.16"/>
+                </filter>
+              </defs>
+
+              <!-- stacked identical envelopes, fanned -->
+              <g filter="url(#soft)">
+                <g transform="translate(60 190) rotate(-9)">
+                  <rect x="0" y="0" width="230" height="150" rx="14" fill="url(#env)" stroke="oklch(88% 0.012 300)"/>
+                  <path d="M0 14 L115 86 L230 14" fill="none" stroke="oklch(86% 0.02 305)" stroke-width="1.4"/>
+                </g>
+                <g transform="translate(95 150) rotate(-2)">
+                  <rect x="0" y="0" width="230" height="150" rx="14" fill="url(#env)" stroke="oklch(88% 0.012 300)"/>
+                  <path d="M0 14 L115 86 L230 14" fill="none" stroke="oklch(86% 0.02 305)" stroke-width="1.4"/>
+                </g>
+                <!-- front, sealed -->
+                <g transform="translate(120 120) rotate(4)">
+                  <rect x="0" y="0" width="240" height="156" rx="15" fill="url(#env)" stroke="oklch(86% 0.014 300)"/>
+                  <path d="M0 16 L120 92 L240 16" fill="none" stroke="oklch(84% 0.025 305)" stroke-width="1.6"/>
+                  <!-- wax seal -->
+                  <circle cx="120" cy="92" r="21" fill="url(#seal)"/>
+                  <circle cx="120" cy="92" r="21" fill="none" stroke="oklch(98% 0.02 305)" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2 3"/>
+                  <path d="M113.5 92.5v-2.2a6.5 6.5 0 0 1 13 0v2.2" stroke="oklch(98% 0.01 305)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+                  <rect x="112" y="92" width="16" height="11.5" rx="2.6" fill="oklch(98% 0.01 305)"/>
+                  <circle cx="120" cy="97" r="1.7" fill="url(#seal)"/>
+                </g>
+              </g>
+
+              <!-- little "?" tags floating, hinting hidden amounts -->
+              <g font-family="ui-monospace, monospace" font-size="13" font-weight="600">
+                <g transform="translate(300 96)">
+                  <rect x="-16" y="-15" width="32" height="26" rx="8" fill="oklch(94% 0.028 305)" stroke="oklch(80% 0.055 305 / 0.7)"/>
+                  <text x="0" y="4" text-anchor="middle" fill="oklch(43% 0.14 303)">$?</text>
+                </g>
+                <g transform="translate(46 118)">
+                  <rect x="-16" y="-15" width="32" height="26" rx="8" fill="oklch(95% 0.038 84)" stroke="oklch(80% 0.06 78 / 0.6)"/>
+                  <text x="0" y="4" text-anchor="middle" fill="oklch(56% 0.10 66)">$?</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= THE PROBLEM ================= -->
+    <section id="problem" class="band band--sunk">
+      <div class="wrap">
+        <span class="kicker reveal">The problem</span>
+        <blockquote class="problem-quote reveal" style="--d:60ms">
+          Every group gift exposes who gave what. The <span class="amt">intern gave $20</span>, the <span class="amt">boss gave $500</span>, and everyone saw.
+        </blockquote>
+        <div class="problem-grid">
+          <p class="problem-reframe reveal" style="--d:120ms">
+            Here is the thing nobody says out loud: the <span class="strike">amounts</span> were never the problem. The problem is the <b>link</b> between a person and their amount. Break that link, and generosity stops being a leaderboard.
+          </p>
+          <p class="problem-reframe reveal" style="--d:180ms">
+            Gift Pool ZK is a shared gift pool where contributions arrive <b>unlinked</b> from names. Everyone chips in for the same gift. Nobody has to be ranked by what they could afford.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HOW IT WORKS ================= -->
+    <section id="how" class="band">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker reveal">How it works</span>
+          <h2 class="reveal" style="--d:60ms">Three steps, from invite to reveal.</h2>
+        </div>
+
+        <div class="steps">
+          <!-- 1 -->
+          <div class="step reveal" style="--d:80ms">
+            <span class="rule" aria-hidden="true"></span>
+            <div class="step-ico" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M4 7.5 12 13l8-5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
+              </svg>
+            </div>
+            <h3>Invite</h3>
+            <p>Start a pool for the wedding, the leaving gift, the Secret Santa. Send everyone one private link.</p>
+          </div>
+
+          <!-- 2 -->
+          <div class="step reveal" style="--d:150ms">
+            <span class="rule" aria-hidden="true"></span>
+            <div class="step-ico" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <rect x="3.5" y="6" width="17" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
+                <path d="M3.5 10h17" stroke="currentColor" stroke-width="1.7"/>
+                <path d="M7 14.5h3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>Contribute privately</h3>
+            <p>Choose an amount, pay, done. The pool grows, but no one sees which gift is yours.</p>
+            <span class="zk">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2 4 5.5v5.2c0 4.7 3.2 8.1 8 9.3 4.8-1.2 8-4.6 8-9.3V5.5L12 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="m8.5 12 2.4 2.4L15.5 9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              A zero-knowledge proof confirms you are on the guest list, without revealing which guest.
+            </span>
+          </div>
+
+          <!-- 3 -->
+          <div class="step reveal" style="--d:220ms">
+            <span class="rule" aria-hidden="true"></span>
+            <div class="step-ico" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M12 5c-4.5 0-7.5 4-8.5 7 1 3 4 7 8.5 7s7.5-4 8.5-7c-1-3-4-7-8.5-7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.7"/>
+              </svg>
+            </div>
+            <h3>Reveal if you choose</h3>
+            <p>After the event, optionally sign your gift with a name and a note. Or stay anonymous forever. Your call, every time.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= YIELD CARD ================= -->
+    <section class="band band--sunk">
+      <div class="wrap">
+        <div class="yield reveal">
+          <div class="yield-copy">
+            <span class="tag">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 16 9.5 10.5l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M15 7h5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Yield, quietly
+            </span>
+            <h3>Your pool earns until the big day.</h3>
+            <p>
+              Contributions do not sit still. The pooled funds are put to work on-chain and grow between now and the event, so the couple opens the envelope to <span class="principal">principal</span> <span class="plus">+ yield</span>, not just what was dropped in.
+            </p>
+          </div>
+
+          <!-- growth mock -->
+          <div class="yield-viz" role="img" aria-label="Pool value growing from four thousand two hundred dollars, up nine point four percent, over time until the event date.">
+            <div class="row">
+              <div>
+                <div class="amt-now">$4,596</div>
+                <div class="amt-lbl">Pool value &middot; 118 days to go</div>
+              </div>
+              <div class="amt-grow">&#8593; 9.4%</div>
+            </div>
+            <svg viewBox="0 0 320 96" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="oklch(74% 0.095 78)" stop-opacity="0.28"/>
+                  <stop offset="1" stop-color="oklch(74% 0.095 78)" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="80" x2="320" y2="80" stroke="oklch(84% 0.012 300)" stroke-width="1"/>
+              <line x1="0" y1="46" x2="320" y2="46" stroke="oklch(88% 0.01 300)" stroke-width="1" stroke-dasharray="3 4"/>
+              <path d="M0 78 C70 74 120 66 170 50 C220 34 270 24 320 14 L320 96 L0 96 Z" fill="url(#fill)"/>
+              <path d="M0 78 C70 74 120 66 170 50 C220 34 270 24 320 14" fill="none" stroke="oklch(58% 0.10 66)" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="320" cy="14" r="4" fill="oklch(58% 0.10 66)"/>
+              <circle cx="320" cy="14" r="8" fill="none" stroke="oklch(58% 0.10 66)" stroke-opacity="0.3" stroke-width="1.5"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SIGNATURE VISUAL: TWO VIEWS ================= -->
+    <section id="reveal" class="band">
+      <div class="wrap">
+        <div class="reveal-lead">
+          <span class="kicker reveal">The same pool, two lenses</span>
+          <h2 class="reveal" style="--d:60ms">What the chain sees is not what you feel.</h2>
+          <p class="reveal" style="--d:120ms">
+            The blockchain records that money arrived and that each giver was allowed to give. It never records who. The organizer sees a warm, human dashboard, with exactly the names people chose to share.
+          </p>
+        </div>
+
+        <div class="views">
+          <!-- CHAIN VIEW -->
+          <div class="view view--chain reveal" style="--d:100ms">
+            <div class="view-head">
+              <span class="lens" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 5C6 5 2.5 12 2.5 12S6 19 12 19s9.5-7 9.5-7S18 5 12 5Z" stroke="currentColor" stroke-width="1.6"/>
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M4 20 20 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span>What the blockchain sees<small>Amounts on the ledger, identities hidden</small></span>
+            </div>
+            <div class="ledger">
+              <div class="ledger-row">
+                <span class="who">
+                  <svg class="zk-ok" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 4 5.5v5.2c0 4.7 3.2 8.1 8 9.3 4.8-1.2 8-4.6 8-9.3V5.5L12 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4L15.5 9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="redacted">guest ✓</span>
+                </span>
+                <span class="amt-chain">+ $20.00</span>
+              </div>
+              <div class="ledger-row">
+                <span class="who">
+                  <svg class="zk-ok" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 4 5.5v5.2c0 4.7 3.2 8.1 8 9.3 4.8-1.2 8-4.6 8-9.3V5.5L12 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4L15.5 9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="redacted">guest ✓</span>
+                </span>
+                <span class="amt-chain">+ $500.00</span>
+              </div>
+              <div class="ledger-row">
+                <span class="who">
+                  <svg class="zk-ok" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 4 5.5v5.2c0 4.7 3.2 8.1 8 9.3 4.8-1.2 8-4.6 8-9.3V5.5L12 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4L15.5 9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="redacted">guest ✓</span>
+                </span>
+                <span class="amt-chain">+ $75.00</span>
+              </div>
+              <div class="ledger-row">
+                <span class="who">
+                  <svg class="zk-ok" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 4 5.5v5.2c0 4.7 3.2 8.1 8 9.3 4.8-1.2 8-4.6 8-9.3V5.5L12 2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4L15.5 9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="redacted">guest ✓</span>
+                </span>
+                <span class="amt-chain">+ $120.00</span>
+              </div>
+            </div>
+            <p class="ledger-note">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex:none"><rect x="5" y="10.5" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7"/></svg>
+              Every deposit carries a proof of guest-list membership. None carries a name.
+            </p>
+          </div>
+
+          <!-- WARM VIEW -->
+          <div class="view view--warm reveal" style="--d:170ms">
+            <div class="view-head">
+              <span class="lens" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 20.5S3.5 15 3.5 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8.5 2.2C20.5 15 12 20.5 12 20.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span>What the couple sees<small>Anna &amp; Ravi &middot; Wedding registry</small></span>
+            </div>
+
+            <div class="pool-summary">
+              <span class="big">$4,596</span>
+              <span class="meta">from <b>31 friends</b> &middot; growing daily &middot; opens Aug 18</span>
+            </div>
+
+            <div class="contribs">
+              <div class="contrib">
+                <span class="avatar" style="background:oklch(90% 0.05 305)">M</span>
+                <span>
+                  <span class="name">Maya &amp; Tom</span>
+                  <span class="msg">Can't wait to celebrate you two.</span>
+                </span>
+                <span class="give">$150</span>
+              </div>
+              <div class="contrib anon">
+                <span class="avatar" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7"/><rect x="5" y="10.5" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
+                </span>
+                <span>
+                  <span class="name">A private gift</span>
+                  <span class="msg">Chose to stay anonymous</span>
+                </span>
+                <span class="give">$500</span>
+              </div>
+              <div class="contrib">
+                <span class="avatar" style="background:oklch(92% 0.05 84)">J</span>
+                <span>
+                  <span class="name">Jordan</span>
+                  <span class="msg">Here's to the next chapter. ✦</span>
+                </span>
+                <span class="give">$75</span>
+              </div>
+              <div class="contrib anon">
+                <span class="avatar" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7"/><rect x="5" y="10.5" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
+                </span>
+                <span>
+                  <span class="name">A private gift</span>
+                  <span class="msg">Chose to stay anonymous</span>
+                </span>
+                <span class="give">$20</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="views-caption">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="star"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Same $500 in both views. On the left it is <b>nameless</b>. On the right it is a <b>private gift</b>, revealed only if the giver decides to sign it.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= CTA ================= -->
+    <section class="cta band--sunk">
+      <div class="wrap">
+        <h2 class="reveal">Give generously. Stay unranked.</h2>
+        <p class="reveal" style="--d:80ms">Start a pool in a minute. Invite your people. Let the awkward part disappear.</p>
+        <div class="hero-actions reveal" style="--d:160ms">
+          <a class="btn btn--plum" href="#">
+            Create a pool
+            <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer>
+    <div class="wrap">
+      <div class="foot">
+        <span class="foot-brand">
+          <img src="logo.svg" width="26" height="26" alt="" />
+          Gift Pool ZK
+        </span>
+        <nav class="foot-links" aria-label="Footer">
+          <a href="#">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49v-1.7c-2.78.62-3.37-1.22-3.37-1.22-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.87c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9v2.81c0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></svg>
+            GitHub
+          </a>
+          <a href="#">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 9.2v5.6l4.5-2.8-4.5-2.8Z" fill="currentColor"/></svg>
+            Demo video
+          </a>
+        </nav>
+      </div>
+      <p class="foot-note">
+        <svg class="star" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.35 6.4 6.65.3-5.2 4.15 1.75 6.45L12 16.9l-5.55 2.9L8.2 13.35 3 9.2l6.65-.3L12 2.5Z"/></svg>
+        Built on Stellar for the Real-World ZK hackathon.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Sticky header hairline on scroll
+    (function () {
+      var header = document.getElementById('top');
+      var onScroll = function () {
+        if (window.scrollY > 8) header.classList.add('scrolled');
+        else header.classList.remove('scrolled');
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      // Scroll-reveal (respects reduced motion: if disabled, everything shows)
+      var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var els = document.querySelectorAll('.reveal:not(.in)');
+      if (prefersReduced.matches || !('IntersectionObserver' in window)) {
+        els.forEach(function (el) { el.classList.add('in'); });
+        return;
+      }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+      els.forEach(function (el) { io.observe(el); });
+    })();
+  </script>
+
+</body>
+</html>
