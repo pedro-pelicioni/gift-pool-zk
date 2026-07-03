@@ -13,8 +13,12 @@ import { proveMembership } from "../src/lib/prove.mjs";
 import { revealCommitment } from "../src/lib/commitment.mjs";
 import { beBytes } from "../src/lib/bytes.mjs";
 import { randomKeypair, fundWithFriendbot, clientOptions } from "../src/lib/stellar.mjs";
+import { resolveInvite } from "../src/lib/invite.mjs";
+import { secretFromCode } from "../src/lib/invite-code.mjs";
+import { buildHasher, nullifierFromSecret } from "../../circuits/lib/tree.mjs";
 
 const config = JSON.parse(readFileSync(new URL("../public/config.json", import.meta.url)));
+const codes = JSON.parse(readFileSync(new URL("../../circuits/invite-codes.json", import.meta.url)));
 const WASM = fileURLToPath(new URL("../public/circuits/membership.wasm", import.meta.url));
 const ZKEY = fileURLToPath(new URL("../public/circuits/membership_final.zkey", import.meta.url));
 
@@ -34,12 +38,14 @@ async function readonlyPool() {
   });
 }
 
-async function pickUnusedInvite(pool) {
-  for (const invite of config.invites) {
-    const used = (await pool.is_nullifier_used({ nullifier: buf(beBytes(invite.nullifier, 32)) })).result;
-    if (!used) return invite;
+async function pickUnusedCode(pool, hasher) {
+  for (const { code } of codes) {
+    const secret = await secretFromCode(code);
+    const nullifier = nullifierFromSecret(hasher, secret, config.pool.poolId).toString();
+    const used = (await pool.is_nullifier_used({ nullifier: buf(beBytes(nullifier, 32)) })).result;
+    if (!used) return code;
   }
-  throw new Error("all invites already used on this pool - redeploy for a fresh run");
+  throw new Error("all invite codes already used on this pool - redeploy for a fresh run");
 }
 
 async function main() {
@@ -48,7 +54,9 @@ async function main() {
   console.log("Pool:", config.pool.id);
   console.log("Stats before:", before.map(String));
 
-  const invite = await pickUnusedInvite(roPool);
+  const hasher = await buildHasher();
+  const code = await pickUnusedCode(roPool, hasher);
+  const invite = await resolveInvite(config, code);
   console.log(`\nGuest #${invite.index} (${invite.name}) will contribute anonymously.`);
 
   // 1. Prove membership (this is what the browser does).
@@ -61,7 +69,6 @@ async function main() {
     poolId: config.pool.poolId,
   });
   console.log(`Proof generated in ${ms} ms. nullifier=${nullifier.slice(0, 12)}...`);
-  if (nullifier !== invite.nullifier) throw new Error("nullifier mismatch vs config");
 
   // 2. Ephemeral guest wallet: fund fees + faucet mock USDC.
   const guest = randomKeypair();

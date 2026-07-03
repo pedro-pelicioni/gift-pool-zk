@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { contributeAnonymously, getUsedInvites } from "../lib/giftpool.js";
+import { contributeAnonymously } from "../lib/giftpool.js";
+import { resolveInvite } from "../lib/invite.mjs";
+import { indexFromCode } from "../lib/invite-code.mjs";
 import { fmtUsdc, usdcToStroops, shortHex } from "../lib/format.js";
 
 const PRESETS = [50, 100, 250, 500];
@@ -11,35 +13,53 @@ const STAGE_COPY = {
   submitting: "Sending your gift to the pool…",
 };
 
-function initialGuest(config) {
+function initialCode(config) {
   const q = new URLSearchParams(window.location.hash.split("?")[1] || "");
-  const g = Number(q.get("g"));
-  return Number.isInteger(g) && g >= 0 && g < config.invites.length ? g : 0;
+  const c = q.get("c");
+  if (c) return c;
+  return config?.demo ? "1" : ""; // prefill a demo guest so judges can just click
+}
+
+// Sync preview: which guest does this code point at? A bare number N (1..count)
+// is the demo shortcut; otherwise the code's "<index>." prefix.
+function previewGuest(config, code) {
+  const t = code.trim();
+  if (!t) return null;
+  if (/^\d+$/.test(t)) {
+    const e = config.invites[Number(t) - 1];
+    return e ? { index: Number(t) - 1, name: e.name } : "unknown";
+  }
+  try {
+    const i = indexFromCode(t);
+    return config.invites[i] ? { index: i, name: config.invites[i].name } : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+function friendlyError(msg) {
+  if (/NullifierAlreadyUsed|#1\b/.test(msg)) {
+    return "This invite has already given. Each guest can contribute once.";
+  }
+  if (/RootMismatch|InvalidProof|#1[12]\b/.test(msg)) {
+    return "That code doesn't match this pool's guest list. Check your invite link.";
+  }
+  return msg;
 }
 
 export default function Invite({ config }) {
   const p = config.pool;
-  const [guestIndex, setGuestIndex] = useState(() => initialGuest(config));
+  const [code, setCode] = useState(() => initialCode(config));
   const [amount, setAmount] = useState(100);
   const [message, setMessage] = useState("");
   const [stage, setStage] = useState("idle"); // idle | passkey | proving | funding | submitting | done | error
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [elapsed, setElapsed] = useState(0);
-  const [used, setUsed] = useState(null); // bool[] by invite index, or null while loading
   const timerRef = useRef(null);
 
-  // Detect which invites are already used and land on a fresh one.
-  useEffect(() => {
-    getUsedInvites(config)
-      .then((u) => {
-        setUsed(u);
-        const firstFree = u.findIndex((x) => !x);
-        if (firstFree >= 0) setGuestIndex(firstFree);
-      })
-      .catch(() => {});
-  }, []);
-
+  const guest = previewGuest(config, code);
+  const codeValid = guest && guest !== "unknown";
   const minUsdc = Number(p.min) / 1e7;
   const maxUsdc = Number(p.max) / 1e7;
   const amountValid = amount >= minUsdc && amount <= maxUsdc;
@@ -61,23 +81,21 @@ export default function Invite({ config }) {
     setError(null);
     setResult(null);
     try {
+      const invite = await resolveInvite(config, code);
       const res = await contributeAnonymously({
         config,
-        inviteIndex: guestIndex,
+        invite,
         amountStroops: usdcToStroops(amount),
         message,
         onStage: setStage,
       });
       setResult(res);
       if (message.trim()) {
-        localStorage.setItem(
-          "giftpoolzk:lastGift",
-          JSON.stringify({ guestIndex, message })
-        );
+        localStorage.setItem("giftpoolzk:lastGift", JSON.stringify({ code: code.trim(), message }));
       }
       setStage("done");
     } catch (e) {
-      setError(e?.message || String(e));
+      setError(friendlyError(e?.message || String(e)));
       setStage("error");
     }
   }
@@ -88,8 +106,8 @@ export default function Invite({ config }) {
         <div className="brand__seal" style={{ width: 56, height: 56, margin: "8px auto 20px", fontSize: 26 }} aria-hidden="true">✓</div>
         <h1 style={{ fontSize: 30 }}>Your gift is in. Anonymously.</h1>
         <p className="lede" style={{ margin: "14px auto 0" }}>
-          You're contribution <strong>#{result.count}</strong> to {p.title}. The
-          pool knows a real guest gave — not which one.
+          Your contribution <strong>#{result.count}</strong> to {p.title}. The
+          pool knows a real guest gave, not which one.
         </p>
         <div className="card" style={{ marginTop: 26, textAlign: "left" }}>
           <div className="stat-row">
@@ -104,8 +122,8 @@ export default function Invite({ config }) {
             </div>
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
-            Nullifier <span className="mono">{shortHex(result.nullifier, 20)}</span> — this
-            marks you as counted once. Reuse the same invite and the contract rejects it.
+            Nullifier <span className="mono">{shortHex(result.nullifier, 20)}</span> marks
+            you as counted once. Reuse the same invite and the contract rejects it.
           </p>
         </div>
         <div className="row" style={{ justifyContent: "center", marginTop: 22 }}>
@@ -128,22 +146,35 @@ export default function Invite({ config }) {
 
       <div className="card" style={{ marginTop: 26 }}>
         <label className="field">
-          <span className="field__label">Open your invite (only your browser knows this)</span>
-          <select
-            className="input"
-            value={guestIndex}
+          <span className="field__label">Your invite code</span>
+          <input
+            className="input mono"
+            value={code}
             disabled={busy}
-            onChange={(e) => setGuestIndex(Number(e.target.value))}
-          >
-            {config.invites.map((inv) => (
-              <option key={inv.index} value={inv.index} disabled={used?.[inv.index]}>
-                {inv.name}{used?.[inv.index] ? " — already gave" : ""}
-              </option>
-            ))}
-          </select>
+            placeholder={config.demo ? `Try 1–${config.invites.length}, or paste your invite code` : "e.g. 12.a1b2c3d4e5f6…"}
+            onChange={(e) => setCode(e.target.value)}
+            aria-label="Invite code"
+          />
         </label>
+        {config.demo && !code.trim() && (
+          <p className="muted" style={{ fontSize: 13, marginTop: -8 }}>
+            Judging demo: type any number <strong>1 to {config.invites.length}</strong> to play a guest.
+            In production, each guest opens their own private link.
+          </p>
+        )}
+        {code.trim() && (
+          codeValid ? (
+            <p className="muted" style={{ fontSize: 13, marginTop: -8 }}>
+              Welcome, <strong>{guest.name}</strong>. Your secret is derived here, in your browser.
+            </p>
+          ) : (
+            <p style={{ fontSize: 13, marginTop: -8, color: "var(--red)" }}>
+              We don't recognize that code.{config.demo ? ` Try a number 1–${config.invites.length}.` : ""}
+            </p>
+          )
+        )}
 
-        <div className="field__label">Choose your gift</div>
+        <div className="field__label" style={{ marginTop: 18 }}>Choose your gift</div>
         <div className="chips" style={{ marginBottom: 12 }}>
           {PRESETS.map((v) => (
             <button
@@ -174,7 +205,7 @@ export default function Invite({ config }) {
         )}
 
         <label className="field" style={{ marginTop: 16 }}>
-          <span className="field__label">Add a note (optional — you can reveal it later)</span>
+          <span className="field__label">Add a note (optional, reveal it later)</span>
           <textarea
             className="textarea"
             placeholder="So happy for you both!"
@@ -188,10 +219,10 @@ export default function Invite({ config }) {
         {stage === "idle" || stage === "error" ? (
           <button
             className="btn btn--primary btn--block btn--lg"
-            disabled={!amountValid || used?.[guestIndex]}
+            disabled={!amountValid || !codeValid}
             onClick={contribute}
           >
-            {used?.[guestIndex] ? "This invite already gave" : "Pay with card & contribute"}
+            Pay with card & contribute
           </button>
         ) : (
           <div className="banner banner--info" style={{ alignItems: "center" }}>
@@ -220,8 +251,8 @@ export default function Invite({ config }) {
         )}
 
         <p className="muted center" style={{ fontSize: 12.5, marginTop: 16 }}>
-          🔒 Test USDC on Stellar testnet · the card charge is simulated; your
-          passkey &amp; the on-chain gift are real
+          🔒 Test USDC on Stellar testnet · the card charge is simulated; the ZK
+          proof &amp; the on-chain gift are real
         </p>
       </div>
     </div>

@@ -19,6 +19,28 @@ import { fundWithFriendbot } from "./stellar.mjs";
 
 let _kit = null;
 
+// The account WASM was corrected (8537b816 -> a12e8fa9, which implements
+// get_context_rules). Any passkey wallet created before the fix is bound to the
+// old WASM and will fail signing. Purge that stale credential store exactly once,
+// so a fresh, correct wallet is created on next contribute.
+async function resetStaleWalletOnce() {
+  const FLAG = "giftpoolzk:passkey-store-v2";
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(FLAG)) return;
+    if (typeof indexedDB !== "undefined") {
+      await new Promise((res) => {
+        const req = indexedDB.deleteDatabase("smart-account-kit");
+        req.onsuccess = req.onerror = req.onblocked = () => res();
+      });
+    }
+    localStorage?.removeItem("smart-account-kit:credentials");
+    localStorage?.removeItem("smart-account-kit:session");
+    localStorage?.setItem(FLAG, "1");
+  } catch {
+    /* best-effort; a fresh browser has nothing to purge */
+  }
+}
+
 /** Construct (once) the SmartAccountKit for this app + testnet config. */
 export function getKit(config) {
   if (_kit) return _kit;
@@ -47,6 +69,7 @@ export function getKit(config) {
  * authenticator; it cannot run in a headless environment.
  */
 export async function ensureGuestWallet(config) {
+  await resetStaleWalletOnce();
   const kit = getKit(config);
 
   // Silent restore from a stored session first (no biometric prompt).

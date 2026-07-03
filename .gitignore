@@ -16,6 +16,9 @@ circuits/build/**/*_0000.zkey
 frontend/dist/
 contracts/**/test_snapshots/
 
+# Private guest invite codes (secret material, distributed out-of-band by the organizer)
+circuits/invite-codes.json
+
 # OS / editor
 .DS_Store
 *.log

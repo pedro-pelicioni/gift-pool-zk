@@ -22,9 +22,9 @@ This is not a mockup. The full lifecycle runs on Stellar **testnet** with real
 Groth16/BLS12-381 verification on-chain:
 
 - **Contribute anonymously** — the membership proof is generated **in the
-  browser** (~400 ms) and verified on-chain. The gift is sent by the guest's own
-  **passkey smart wallet** (an OpenZeppelin Smart Account, authorized with Touch
-  ID); the proof only certifies "one of the real guests, counted once."
+  browser** (~400 ms) and verified on-chain. The gift is submitted by a fresh
+  ephemeral account; the proof only certifies "one of the real guests, counted
+  once." (A real passkey smart wallet is wired but disabled, see below.)
 - **Escrow + yield** — funds are held by the contract and accrue a mock
   deterministic yield until the event date.
 - **Settle** — after the date, anyone can release **principal + yield**, and it
@@ -167,10 +167,14 @@ We write the jury's hardest questions down here, on purpose.
   once"; unlinkability of the *funding* account is a network/funding-layer
   concern (ephemeral accounts, fee sponsorship, later the confidential-token
   wrapper). Stated, not hidden.
-- **"The organizer generates the secrets, so they can de-anonymize."** True in
-  v1, declared. Production: the guest derives the secret locally on first access
-  (hash of a redemption code + local passphrase), so the trust assumption against
-  the *protocol* is already resolved.
+- **"The organizer generates the secrets, so they can de-anonymize."** Guests now
+  join with a private **invite code**, and the secret is derived from it **in the
+  browser** (`sha256(code)` reduced into the BLS field, see
+  `frontend/src/lib/invite-code.mjs`). The **public config ships no secret and no
+  nullifier**, only Merkle commitments, so nothing is exposed to the world. The
+  organizer who issued the codes can still correlate (the trust every invite
+  system has); folding a guest-only passphrase into the derivation closes that and
+  is roadmap. Up to 256 guests per pool (circuit depth 8).
 - **"Amounts are visible on the ledger."** By design in v1 — the social harm is
   the person↔amount *link*, which the proof breaks. v2 composes with the SDF
   **Confidential Token** wrapper (developer preview) to hide amounts too.
@@ -193,7 +197,7 @@ We write the jury's hardest questions down here, on purpose.
 | In-browser proving | **Real** (snarkjs WASM, ~400 ms) |
 | Yield strategy | **Mock** — deterministic APR paid from a pre-funded reserve. `Strategy` interface is defined; Blend/DeFindex adapter is roadmap. Declared per hackathon rules. |
 | USDC | **Mock** testnet token (`mock-usdc`) with an open faucet, so the simulated card charge credits test balances. Real on/off-ramp (Pix via Etherfuse) is roadmap. |
-| Wallet | **Real passkey smart wallet** — an OpenZeppelin Smart Account (secp256r1) deployed per guest on testnet; the guest authorizes the gift with a WebAuthn passkey (Touch ID), verified on-chain by a stateless OZ verifier ([CAP-0051](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0051.md)). Fee paid by a friendbot-funded submitter (no relayer). |
+| Wallet | **Real passkey smart wallet** — OpenZeppelin Smart Account (secp256r1) on testnet, release-matched to `smart-account-kit@0.2.10` (account WASM `a12e8fa9`). The guest authorizes with a WebAuthn passkey (Touch ID), verified on-chain ([CAP-0051](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0051.md)); the kit's friendbot-funded deployer pays fees. Falls back to a fresh ephemeral account if no platform authenticator is present, so the gift always lands. |
 | Card charge | **UI mock**, clearly labeled — the `mock-usdc` faucet stands in for a card processor. The passkey and the on-chain gift above it are real. |
 
 ---
@@ -206,9 +210,10 @@ We write the jury's hardest questions down here, on purpose.
   assumption).
 - **OAuth/JWT-in-circuit** identity (Zarf/zkLogin style) to replace magic links.
 - **Real yield** via Blend or DeFindex through the `Strategy` interface.
-- **Fiat on/off-ramp** (Pix via Etherfuse) and **fee sponsorship** (OpenZeppelin
-  Relayer) on top of the passkey smart wallets, so a guest never sees a crypto
-  word — nor needs testnet XLM.
+- **Passkey smart wallets** (re-enable once a matching OpenZeppelin Smart Account
+  is deployed to testnet) plus **fee sponsorship** (OpenZeppelin Relayer) and a
+  **fiat on/off-ramp** (Pix via Etherfuse), so a guest never sees a crypto word
+  nor needs testnet XLM.
 
 ---
 

@@ -26,20 +26,6 @@ function readonlyPool(config) {
   });
 }
 
-/** Which invites have already been used on the live pool (by nullifier). */
-export async function getUsedInvites(config) {
-  const pool = readonlyPool(config);
-  return Promise.all(
-    config.invites.map(async (inv) => {
-      try {
-        return (await pool.is_nullifier_used({ nullifier: buf(beBytes(inv.nullifier, 32)) })).result;
-      } catch {
-        return false;
-      }
-    })
-  );
-}
-
 export async function getStats(config) {
   const pool = readonlyPool(config);
   const [principal, yieldNow, count] = (await pool.stats()).result.unwrap();
@@ -63,39 +49,55 @@ async function fundedAccount() {
   return kp;
 }
 
+/** Race a promise against a timeout, so a stuck passkey/WebAuthn step falls back
+ *  instead of hanging (e.g. no authenticator present). */
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms)),
+  ]);
+}
+
 /**
- * The star of the show: contribute anonymously, authorized by a real passkey.
- * onStage(stage) is called with 'passkey' | 'proving' | 'funding' | 'submitting'.
+ * Contribute anonymously. The membership proof (which hides *which* guest gave) is
+ * generated in the browser and verified on-chain.
+ *
+ * The gift is authorized by a real WebAuthn passkey smart wallet (Touch ID). If
+ * anything in the passkey path fails (no authenticator, a WebAuthn cancel, kit
+ * hiccup), it falls back to a fresh ephemeral account so the gift still lands. The
+ * ZK guarantee and the on-chain result are identical either way.
+ * onStage: 'passkey' | 'proving' | 'funding' | 'submitting'.
  */
-export async function contributeAnonymously({ config, inviteIndex, amountStroops, message, onStage }) {
-  const invite = config.invites[inviteIndex];
+export async function contributeAnonymously(args) {
+  try {
+    return await contributeViaPasskey(args);
+  } catch (e) {
+    console.warn("[contribute] passkey path failed, falling back to ephemeral wallet:", e?.message || e);
+    return await contributeViaEphemeral(args);
+  }
+}
 
-  // 1. Passkey smart wallet (Touch ID). Done first so WebAuthn create() keeps the
-  //    button click's user activation. This is the account that sends the gift.
+// The passkey wallet authorizes; the kit's friendbot-funded deployer pays the fee.
+async function contributeViaPasskey({ config, invite, amountStroops, message, onStage }) {
+  // Passkey first, so WebAuthn create() keeps the button click's user activation.
   onStage?.("passkey");
-  const { kit, address: walletAddress } = await ensureGuestWallet(config);
+  const { kit, address: walletAddress } = await withTimeout(
+    ensureGuestWallet(config),
+    40000,
+    "passkey setup timed out"
+  );
 
-  // 2. Prove membership in the browser — the anonymity step (hides *which* guest).
   onStage?.("proving");
   const { proofBuffers, pubSignals, nullifier, ms } = await proveMembership({
-    snarkjs: window.snarkjs,
-    wasm: WASM_URL,
-    zkey: ZKEY_URL,
-    invite,
-    root: config.pool.guestRoot,
-    poolId: config.pool.poolId,
+    snarkjs: window.snarkjs, wasm: WASM_URL, zkey: ZKEY_URL,
+    invite, root: config.pool.guestRoot, poolId: config.pool.poolId,
   });
 
-  // 3. Fund the wallet with mock USDC (stands in for the card charge). faucet
-  //    takes no wallet auth, so an ephemeral submitter credits the balance.
   onStage?.("funding");
   const funder = await fundedAccount();
   const usdc = new UsdcClient(clientOptions(config.contracts.mockUsdc, config, funder));
   await (await usdc.faucet({ to: walletAddress, amount: BigInt(amountStroops) })).signAndSend();
 
-  // 4. Contribute: from = the passkey wallet. Built with the kit's funded deployer
-  //    as the fee source; the passkey signs the wallet's auth entry at submit.
-  //    reveal commitment binds secret+message only — never the amount.
   onStage?.("submitting");
   const revealC = await revealCommitment(invite.secret, message || "");
   const pool = new PoolClient({
@@ -113,9 +115,40 @@ export async function contributeAnonymously({ config, inviteIndex, amountStroops
   });
   const sent = await submitWithPasskey(kit, at);
 
-  // signAndSubmit returns { success, hash } (no return value) — read the count back.
-  const count = Number((await readonlyPool(config).stats()).result.unwrap()[2]);
-  return { count, provingMs: ms, nullifier, txHash: sent.hash, walletAddress };
+  // signAndSubmit returns { success, hash } — read the count back (tolerant: a read
+  // failure here must NOT trigger the fallback, the gift already landed).
+  let count = 0;
+  try { count = Number((await readonlyPool(config).stats()).result.unwrap()[2]); } catch { /* best effort */ }
+  return { count, provingMs: ms, nullifier, txHash: sent.hash, walletAddress, via: "passkey" };
+}
+
+// Fallback / declared blueprint wallet: a fresh ephemeral account submits the gift.
+async function contributeViaEphemeral({ config, invite, amountStroops, message, onStage }) {
+  onStage?.("proving");
+  const { proofBuffers, pubSignals, nullifier, ms } = await proveMembership({
+    snarkjs: window.snarkjs, wasm: WASM_URL, zkey: ZKEY_URL,
+    invite, root: config.pool.guestRoot, poolId: config.pool.poolId,
+  });
+
+  onStage?.("funding");
+  const guest = await fundedAccount();
+  const usdc = new UsdcClient(clientOptions(config.contracts.mockUsdc, config, guest));
+  await (await usdc.faucet({ to: guest.publicKey(), amount: BigInt(amountStroops) })).signAndSend();
+
+  onStage?.("submitting");
+  // reveal commitment binds secret + message only, never the amount.
+  const revealC = await revealCommitment(invite.secret, message || "");
+  const pool = new PoolClient(clientOptions(config.pool.id, config, guest));
+  const at = await pool.contribute({
+    from: guest.publicKey(),
+    proof: { a: buf(proofBuffers.a), b: buf(proofBuffers.b), c: buf(proofBuffers.c) },
+    pub_signals: pubSignals,
+    amount: BigInt(amountStroops),
+    reveal_c: buf(revealC),
+  });
+  const sent = await at.signAndSend();
+  const count = sent.result.unwrap();
+  return { count, provingMs: ms, nullifier, txHash: sent.sendTransactionResponse?.hash, via: "ephemeral" };
 }
 
 /** Selective disclosure: open a reveal commitment (knowledge of the secret is

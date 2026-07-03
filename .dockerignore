@@ -1,0 +1,8 @@
+**/node_modules
+frontend/dist
+contracts/target
+circuits/build
+circuits/invite-codes.json
+**/.DS_Store
+*.log
+.git

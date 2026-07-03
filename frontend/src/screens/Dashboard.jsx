@@ -107,9 +107,9 @@ function CoupleView({ activity, count }) {
       <div className="card center" style={{ padding: 40 }}>
         <p className="muted">
           {count > 0
-            ? `${count} gift${count > 1 ? "s" : ""} received. No one has signed theirs yet —`
-            : "No gifts yet —"}{" "}
-          givers can attach their name and a note whenever they like.
+            ? `${count} gift${count > 1 ? "s" : ""} received. No one has signed theirs yet.`
+            : "No gifts yet."}{" "}
+          Givers can attach their name and a note whenever they like.
         </p>
       </div>
     );
@@ -152,8 +152,8 @@ function ChainView({ activity, count, poolId }) {
         ))}
       </div>
       <p className="muted" style={{ fontSize: 14, marginTop: 14 }}>
-        The ledger shows the amounts, but every depositor is an ephemeral account.
-        The zero-knowledge proof only certifies “one of the {" "}
+        The ledger shows the amounts, but the depositor is only a wallet address,
+        never a name. The zero-knowledge proof certifies “one of the {" "}
         real guests, counted once.” No row links to a person.
       </p>
     </div>
@@ -163,9 +163,17 @@ function ChainView({ activity, count, poolId }) {
 function SettleDemo({ config }) {
   const demo = config.settleDemo;
   const [ready, setReady] = useState(demo.eventDate * 1000 <= Date.now());
-  const [state, setState] = useState("idle"); // idle | settling | done | error
+  const [state, setState] = useState("checking"); // checking | idle | settling | done | already | error
   const [payout, setPayout] = useState(null);
   const [error, setError] = useState(null);
+
+  // This pool settles exactly once. Check up front so a second visitor sees a
+  // friendly "already released" instead of an error.
+  useEffect(() => {
+    getStats(config, demo.id)
+      .then((s) => setState(s.settled ? "already" : "idle"))
+      .catch(() => setState("idle"));
+  }, []);
 
   useEffect(() => {
     if (ready) return;
@@ -181,11 +189,14 @@ function SettleDemo({ config }) {
       setPayout(payout);
       setState("done");
     } catch (e) {
-      setError(e?.message || String(e));
+      const msg = e?.message || String(e);
+      if (/AlreadySettled|already settled/i.test(msg)) { setState("already"); return; }
+      setError(msg);
       setState("error");
     }
   }
 
+  const settled = state === "done" || state === "already";
   return (
     <div className="card" style={{ marginTop: 34, borderColor: "var(--gold-line, var(--hairline))" }}>
       <div className="section-head" style={{ marginBottom: 8 }}>
@@ -193,23 +204,30 @@ function SettleDemo({ config }) {
         <span className="pill pill--gold">separate pre-funded pool</span>
       </div>
       <p className="muted" style={{ fontSize: 14 }}>
-        On the event date, anyone can release the escrow — it can only ever go to
-        the couple. This demo pool is pre-seeded so you can watch it pay out{" "}
-        <strong>principal + yield</strong> now.
+        The <strong>main</strong> pool unlocks on the wedding date. This is a
+        <strong> separate</strong> pool with a short window so you can watch a real
+        settlement now: anyone can release the escrow, and it can only ever pay{" "}
+        <strong>principal + yield</strong> to the couple. It settles once.
       </p>
-      {state === "done" ? (
+      {settled ? (
         <div className="banner banner--info" style={{ marginTop: 14 }}>
-          ✓ Released <strong className="mono">&nbsp;{fmtUsdc(payout)}</strong>&nbsp; to the couple.
+          {state === "done" ? (
+            <>✓ Released <strong className="mono">&nbsp;{fmtUsdc(payout)}</strong>&nbsp; to the couple.</>
+          ) : (
+            "✓ Already released to the couple. This demo pool settles once; redeploy for a fresh one."
+          )}
         </div>
       ) : (
         <button
           className="btn btn--gold btn--lg"
           style={{ marginTop: 14 }}
-          disabled={!ready || state === "settling"}
+          disabled={!ready || state === "settling" || state === "checking"}
           onClick={settle}
         >
           {state === "settling" ? (
             <><span className="spinner" /> Releasing…</>
+          ) : state === "checking" ? (
+            "Checking…"
           ) : ready ? (
             "Release to the couple"
           ) : (

@@ -10,7 +10,7 @@ export default function Home({ config }) {
       </h1>
       <p className="lede" style={{ marginTop: 16 }}>
         A private group-gift pool for <strong>{p.title}</strong>. Guests give
-        anonymously — a zero-knowledge proof shows they're on the guest list
+        anonymously. A zero-knowledge proof shows they're on the guest list
         without revealing which guest. The pool earns yield until the big day.
       </p>
 
@@ -19,15 +19,15 @@ export default function Home({ config }) {
           <div className="pill pill--plum">For guests</div>
           <h3 style={{ fontSize: 21, marginTop: 14 }}>Contribute privately →</h3>
           <p className="muted" style={{ marginTop: 8 }}>
-            Choose an amount, pay with card, confirm. Your gift lands anonymously
-            — the proof runs in your browser.
+            Choose an amount, pay with card, confirm. Your gift lands anonymously;
+            the proof runs in your browser.
           </p>
         </a>
         <a className="card" href="#/dashboard" style={{ display: "block" }}>
           <div className="pill pill--gold">For the couple</div>
           <h3 style={{ fontSize: 21, marginTop: 14 }}>Open the dashboard →</h3>
           <p className="muted" style={{ marginTop: 8 }}>
-            Watch the total and live yield grow. See who signed their gift — and
+            Watch the total and live yield grow. See who signed their gift, and
             what the blockchain sees.
           </p>
         </a>

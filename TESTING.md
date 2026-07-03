@@ -23,20 +23,22 @@ cd ../circuits && node scripts/deploy-testnet.mjs   # rewrites deployments.json 
 
 | Thing | Value |
 |---|---|
-| Mock USDC | `CCHTVHHFNT2L4F45RANHM7QAO3HU4C24H3VMEHCF5SXQN5RTO5DZHW4R` |
-| GiftPool (live) | `CCRV7PO2MVZPMRHXBXVPCWZO436MU5D666FBJF5Y6OKHJZIVQDNYYS72` |
-| GiftPool (settle demo) | `CAOIKIJ26WBDUIUQOV5XQYL22C65I25CFAORO4IFFUTLFU6EKOIU64GC` |
+| Mock USDC | `CB5Z5IUETW73VDXPJR22G6ENVVRS6RUYGN6RJEFM6ZUCM6H63NF6PUMO` |
+| GiftPool (live) | `CDVEFD5ONFBEIRQ33R4GKC2XO52PNEATFQJKN3JVXP6FVWV23CDT5C7G` |
+| GiftPool (settle demo) | `CD4EB2MDV5ZIK2DNCJOQ54ULU6EF3SCLM5YQM5CDBUHAIBE4OKGHUVES` |
 | Organizer / deployer | `GB7LVLKZYCYPTWZSEBW7OVDC2K6RFRB6ZCHBUV5DTAMMUWNOSKSHJGUC` |
-| Live pool contribute window | open until **2026-07-05 ~14:20 UTC** (2-day window) |
+| Guests in the pool | **48** (demo codes = numbers **1–48**; real codes in `circuits/invite-codes.json`) |
+| Live pool contribute window | open **~30 days** from the last deploy |
 
 (Contract IDs change on every redeploy; the current values are always in
 `deployments.json` / `frontend/public/config.json`.)
 
-The 8 demo invites are: Aunt Rose, Marcus (best man), Priya & Sam, Grandpa Lee,
-The Okonkwos, Dana from work, Cousin Théo, Yuki. Their secrets live in
-`frontend/public/config.json` (a declared demo simplification — see README trust
-assumptions). The Contribute screen checks the chain and **auto-skips any guest
-who already gave** (marked "— already gave"), so you'll always land on a fresh one.
+Guests join with a private **invite code** (`<index>.<hex>`). The secret is derived
+from the code **in the browser**; the public `config.json` ships only Merkle
+commitments, **never a secret or nullifier**. The 48 codes for this deploy live in
+`circuits/invite-codes.json` (gitignored; the organizer distributes them). Example:
+Aunt Rose = `0.f1bb3011c120084674416b72401ab5cd`. A guest opens their personal link
+`#/invite?c=<code>`; each guest can give once (the contract rejects a reused code).
 
 ---
 
@@ -44,40 +46,35 @@ who already gave** (marked "— already gave"), so you'll always land on a fresh
 
 ### 1. Home
 Open `http://localhost:5173`. You should see the Gift Pool ZK hero, two entry cards
-(guests / couple), and "This pool" stats loaded from chain (8 guests, gift range,
+(guests / couple), and "This pool" stats loaded from chain (48 guests, gift range,
 8% APR, unlock time).
 
-### 2. Contribute anonymously (the core flow) — real passkey
-Click **Contribute** → the invite screen.
-- The "Open your invite" dropdown auto-selects an **unused** guest; used ones are
-  marked "— already gave" and disabled.
+### 2. Contribute anonymously (the core flow)
+Click **Contribute**. The code box is prefilled with **`1`** (demo mode), which
+resolves to a guest ("Welcome, Aunt Rose. Your secret is derived here, in your
+browser."). **Judges: type any number `1`–`48`** to play a different guest. (A real
+guest instead opens their private link `#/invite?c=<code>` from
+`circuits/invite-codes.json`.)
 - Pick an amount (or type one in range $5–$5,000), optionally add a note, click
   **Pay with card & contribute**.
-- **Expected:**
-  1. **"Confirm your gift with your passkey…"** — the browser prompts for a
-     **passkey (Touch ID)**. The first time on this device it *creates* a passkey
-     smart wallet (you may see a create prompt, then a confirm); after that it
-     silently reuses that wallet and you just confirm.
-  2. **"Generating your zero-knowledge proof…"** with a **live millisecond
-     timer** (~300–600 ms).
-  3. **"Preparing your gift…"** → **"Sending your gift to the pool…"**.
-  4. A success screen: *"Your gift is in. Anonymously."*, the proof time, the
-     amount, and your nullifier prefix.
-- This is a real testnet transaction. The gift is sent by your **OpenZeppelin
-  passkey smart wallet**; the contract checks your **secp256r1 passkey signature
-  on-chain** (via the OZ WebAuthn verifier, CAP-0051) *and* the **Groth16 /
-  BLS12-381** membership proof (CAP-0059). The card charge is a labelled UI mock —
-  the `mock-usdc` faucet credits your wallet in place of a card processor.
+- **Expected:** **"Confirm your gift with your passkey…"** (Touch ID, see the note
+  below) → **"Generating your zero-knowledge proof…"** with a **live millisecond
+  timer** (~300–600 ms) → **"Preparing your gift…"** → **"Sending your gift to the
+  pool…"** → a success screen: *"Your gift is in. Anonymously."*, the proof time,
+  the amount, and your nullifier prefix.
+- This is a real testnet transaction: the membership proof was generated in your
+  browser and **verified on-chain** by the contract's **Groth16 / BLS12-381**
+  pairing check (CAP-0059). The card charge is a labelled UI mock (the `mock-usdc`
+  faucet credits your wallet in place of a card processor).
 
-> **⚠ Passkey caveat — verify this step first.** The passkey / Touch ID flow only
-> runs in a real browser with a platform authenticator, so it could **not** be
-> tested headlessly by the build agent — it is verified here, by you, on your Mac
-> (localhost is a WebAuthn secure context). Everything *around* it is automated
-> (build passes, infra preflight, proving, contract suite). If the **confirm**
-> prompt at "Sending your gift…" ever errors with a WebAuthn "not allowed" /
-> activation message (the assertion fires a few seconds after the button tap),
-> that's a user-activation timing quirk — just click **Pay with card & contribute**
-> again; the wallet already exists, so it goes straight to a single confirm.
+> **Passkey (Touch ID).** The gift is authorized by a real WebAuthn passkey smart
+> wallet (OpenZeppelin Smart Account, secp256r1, verified on-chain via CAP-0051).
+> First time on a device it creates the passkey (a create prompt, then a confirm);
+> after that it silently reuses it and you just confirm. If **no platform
+> authenticator** is present, or you cancel, it **falls back to a fresh ephemeral
+> account** after a short wait, so the gift always lands, same ZK guarantee either
+> way. The biometric ceremony only runs in a real browser, so it is your manual
+> test on your Mac (localhost is a WebAuthn secure context).
 
 ### 3. Couple dashboard
 Click **See the couple's dashboard** (or the nav link).
@@ -148,6 +145,10 @@ npm run e2e
 # Frontend: passkey infra preflight — OZ WebAuthn/Ed25519 verifiers + smart-account
 #           WASM live on testnet + config wired.
 npm run passkey:preflight
+
+# Frontend: invite-code derivation cross-check — resolveInvite (browser) reproduces
+#           exactly what the deploy script built (secret < r, path reconstructs root).
+npm run test:invite
 ```
 
 All green as of this build. The **passkey contribution itself (§2) is the one

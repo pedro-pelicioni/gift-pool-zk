@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "smoke": "node scripts/smoke-prove.mjs",
     "e2e": "node scripts/e2e-contribute.mjs",
-    "passkey:preflight": "node scripts/preflight-passkey.mjs"
+    "passkey:preflight": "node scripts/preflight-passkey.mjs",
+    "test:invite": "node scripts/test-invite-code.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",

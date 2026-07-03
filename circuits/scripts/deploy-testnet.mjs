@@ -13,9 +13,8 @@ import { writeFileSync, mkdirSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
 import * as snarkjs from "snarkjs";
-import {
-  buildHasher, buildMerkleTree, leafFromSecret, nullifierFromSecret, randomSecret,
-} from "../lib/tree.mjs";
+import { buildHasher, buildMerkleTree, leafFromSecret } from "../lib/tree.mjs";
+import { makeCode, secretFromCode } from "../../frontend/src/lib/invite-code.mjs";
 import { proveMembership } from "../../frontend/src/lib/prove.mjs";
 import { randomKeypair, fundWithFriendbot, clientOptions } from "../../frontend/src/lib/stellar.mjs";
 import { Client as PoolClient } from "../../frontend/src/packages/gift-pool/index.node.mjs";
@@ -37,15 +36,28 @@ const POOL_B_ID = 800801n; // settle-demo pool nullifier domain
 const APR_BPS = 800; // 8% mock yield
 const MIN = "50000000"; // 5 USDC
 const MAX = "50000000000"; // 5,000 USDC
-const LIVE_WINDOW = 2 * 24 * 3600; // 2 days
+const LIVE_WINDOW = 30 * 24 * 3600; // 30 days, keep the demo open through judging
 const SETTLE_WINDOW = 600; // 10 min, then settle-ready
 const SEED_AMOUNTS = [120, 250]; // USDC contributions to pre-seed pool B
 const RESERVE = 40 * 10_000_000; // yield reserve minted to pool B
 
-const GUESTS = [
+// Named demo guests, padded out to GUEST_COUNT so the anonymity set looks real.
+// Circuit depth 8 caps a pool at 256 guests.
+const NAMED_GUESTS = [
   "Aunt Rose", "Marcus (best man)", "Priya & Sam", "Grandpa Lee",
   "The Okonkwos", "Dana from work", "Cousin Théo", "Yuki",
 ];
+const GUEST_COUNT = 48;
+const GUESTS = Array.from({ length: GUEST_COUNT }, (_, i) => NAMED_GUESTS[i] ?? `Guest ${i + 1}`);
+
+// Passkey smart-account infra (release-matched to smart-account-kit@0.2.10).
+// Written into the app config so re-running this deploy preserves it.
+const PASSKEY = {
+  accountWasmHash: "a12e8fa9621efd20315753bd4007d974390e31fbcb4a7ddc4dd0a0dec728bf2e",
+  webauthnVerifierAddress: "CBSHV66WG7UV6FQVUTB67P3DZUEJ2KJ5X6JKQH5MFRAAFNFJUAJVXJYV",
+  ed25519VerifierAddress: "CDGMOL3BP6Y6LYOXXTRNXBNJ2SLNTQ47BGG3LOS2OBBE657E3NYCN54B",
+  nativeToken: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+};
 
 const config = {
   network: NETWORK, rpcUrl: RPC_URL, networkPassphrase: NETWORK_PASSPHRASE,
@@ -108,9 +120,10 @@ async function main() {
   config.contracts = { mockUsdc: usdc };
   console.log("  MockUsdc:", usdc);
 
-  console.log("Building guest tree...");
+  console.log(`Building guest tree (${GUESTS.length} guests)...`);
   const hasher = await buildHasher();
-  const secrets = GUESTS.map(() => randomSecret(hasher));
+  const codes = GUESTS.map((_, i) => makeCode(i));
+  const secrets = await Promise.all(codes.map((c) => secretFromCode(c)));
   const leaves = secrets.map((s) => leafFromSecret(hasher, s));
   const tree = buildMerkleTree(hasher, leaves);
 
@@ -137,19 +150,27 @@ async function main() {
     console.warn("  WARN: seeding Pool B failed (settle demo may be empty):", e.message);
   }
 
-  // Frontend invites reflect Pool A's nullifier domain.
+  // Per-guest data: index, name, Merkle path (safe public commitments). In
+  // PRODUCTION the secret is derived from a guest's PRIVATE invite code, so no
+  // secret/nullifier ships. For this hackathon DEMO we also publish each guest's
+  // code as `demoCode` so judges can test without a private link (the frontend
+  // lets them type a number 1..N). Remove `demoCode` for a real deployment.
   const invites = GUESTS.map((name, i) => {
     const { pathElements, pathIndices } = tree.proof(i);
     return {
-      index: i, name, secret: secrets[i].toString(),
-      nullifier: nullifierFromSecret(hasher, secrets[i], POOL_A_ID).toString(),
+      index: i, name,
+      demoCode: codes[i], // DEMO ONLY — public so judges can try the flow
       pathElements: pathElements.map(String), pathIndices: pathIndices.map(String),
     };
   });
 
+  // Private invite codes for the organizer to distribute (gitignored, NOT public).
+  const inviteCodes = GUESTS.map((name, i) => ({ index: i, name, code: codes[i] }));
+  writeFileSync(`${ROOT}/circuits/invite-codes.json`, JSON.stringify(inviteCodes, null, 2));
+
   const deployments = {
     ...config, deployer,
-    contracts: config.contracts, deployedAt: new Date().toISOString(),
+    contracts: config.contracts, passkey: PASSKEY, deployedAt: new Date().toISOString(),
     poolAEventDate: poolA.eventDate, poolBEventDate: poolB.eventDate,
   };
   writeFileSync(`${ROOT}/deployments.json`, JSON.stringify(deployments, null, 2));
@@ -164,13 +185,15 @@ async function main() {
       title: "Julia & Pedro's Wedding",
     },
     settleDemo: { id: poolB.id, poolId: POOL_B_ID.toString(), eventDate: poolB.eventDate },
-    leaves: leaves.map((l) => l.toString()),
+    passkey: PASSKEY,
+    demo: true, // judges can enter a number 1..N instead of a private invite code
     invites,
   };
   mkdirSync(`${ROOT}/frontend/public`, { recursive: true });
   writeFileSync(`${ROOT}/frontend/public/config.json`, JSON.stringify(appConfig, null, 2));
 
-  console.log("\nWrote deployments.json and frontend/public/config.json");
+  console.log("\nWrote deployments.json, frontend/public/config.json, and circuits/invite-codes.json");
+  console.log(`Distribute invite links like:  #/invite?c=<code>   (codes in circuits/invite-codes.json)`);
   console.log("Pool A contribute open until:", new Date(poolA.eventDate * 1000).toISOString());
   console.log("Pool B settle-ready after:  ", new Date(poolB.eventDate * 1000).toISOString());
 }

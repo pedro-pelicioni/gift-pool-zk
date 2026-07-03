@@ -1,0 +1,17 @@
+# Render blueprint. In Render: New > Blueprint > pick this repo. Deploys the Vite
+# frontend as a static site (free tier, global CDN, automatic HTTPS).
+# If you prefer, configure the same values by hand in the Dashboard (see DEPLOY.md).
+services:
+  - name: gift-pool-zk-web
+    type: web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
